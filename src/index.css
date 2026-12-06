@@ -45,6 +45,11 @@ html, body {
   z-index: 1;
   pointer-events: auto;
   touch-action: none;
+  cursor: grab;
+}
+
+.canvas-container.is-dragging {
+  cursor: grabbing;
 }
 
 .canvas-container canvas {
@@ -83,7 +88,14 @@ html, body {
   line-height: 1;
 }
 
-.github-link {
+.social-links {
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
+  pointer-events: auto;
+}
+
+.social-link {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -96,20 +108,20 @@ html, body {
   opacity: 0.5;
 }
 
-.github-link:hover, .github-link:focus-visible {
+.social-link:hover, .social-link:focus-visible {
   opacity: 1;
   color: var(--text-hover);
   transform: translateY(-1.5px);
   outline: none;
 }
 
-.github-icon {
-  width: 22px;
-  height: 22px;
+.social-icon {
+  width: 28px;
+  height: 28px;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .github-link {
+  .social-link {
     transition: none;
   }
 }

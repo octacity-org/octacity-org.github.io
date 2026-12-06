@@ -155,18 +155,9 @@ export function createLogo(): LogoInstance {
    * TARGET PROPORTIONS
    * ------------------------------------------------------------
    *
-   * Intentionally thinner than the previous version.
-   *
-   * The target should read as:
-   *
-   * thin machined metal
-   * + narrow bevels
-   * + subtle depth
-   * + strong reflections
-   *
-   * NOT:
-   *
-   * thick industrial bars
+   * Solid machined metal: the ring, spokes and hub are extruded
+   * deep enough that their sidewalls read as thick steel when the
+   * emblem is turned, with bevels wide enough to catch edge lights.
    */
 
   const OUTER_RING_OUTER_RADIUS = 0.82;
@@ -176,12 +167,13 @@ export function createLogo(): LogoInstance {
   const HUB_INNER_RADIUS = 0.075;
 
   /*
-   * Much shallower than the previous implementation.
+   * Depth is about twice the ring's band width, so the emblem
+   * reads as a solid object rather than a flat cut-out.
    */
-  const RING_DEPTH = 0.105;
-  const SPOKE_DEPTH = 0.12;
-  const OUTER_SPOKE_DEPTH = 0.125;
-  const HUB_DEPTH = 0.145;
+  const RING_DEPTH = 0.2;
+  const SPOKE_DEPTH = 0.13;
+  const OUTER_SPOKE_DEPTH = 0.15;
+  const HUB_DEPTH = 0.3;
 
   /*
    * ------------------------------------------------------------
@@ -194,9 +186,9 @@ export function createLogo(): LogoInstance {
     OUTER_RING_INNER_RADIUS,
     RING_DEPTH,
 
-    // Small bevel, enough for edge highlights.
-    0.010,
-    0.012,
+    // Bevel wide enough to carry a visible edge highlight.
+    0.016,
+    0.02,
   );
 
   parts.push(outerRing);
@@ -211,8 +203,8 @@ export function createLogo(): LogoInstance {
     HUB_OUTER_RADIUS,
     HUB_INNER_RADIUS,
     HUB_DEPTH,
-    0.009,
-    0.011,
+    0.016,
+    0.02,
   );
 
   parts.push(hub);
@@ -282,8 +274,8 @@ export function createLogo(): LogoInstance {
       // Mildly rounded ends, not pill/capsule-shaped.
       0.014,
 
-      0.009,
-      0.011,
+      0.014,
+      0.018,
 
       angle,
       innerCenter,
@@ -298,8 +290,8 @@ export function createLogo(): LogoInstance {
 
       0.015,
 
-      0.010,
-      0.012,
+      0.015,
+      0.018,
 
       angle,
       outerCenter,
