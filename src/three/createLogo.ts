@@ -2,9 +2,33 @@ import * as THREE from 'three';
 import * as BufferGeometryUtils from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
 export interface LogoInstance {
-  mesh: THREE.Mesh;
+  // The whole emblem; position and rotate this.
+  group: THREE.Group;
+  // Hub and inner spokes, the ring, and the handles outside the ring. Separate meshes
+  // so the idle animation can lift the inner and outer parts off the ring and turn them.
+  inner: THREE.Mesh;
+  ring: THREE.Mesh;
+  outer: THREE.Mesh;
   material: THREE.MeshPhysicalMaterial;
-  geometry: THREE.BufferGeometry;
+  geometries: THREE.BufferGeometry[];
+}
+
+function mergeParts(parts: THREE.BufferGeometry[]): THREE.BufferGeometry {
+  const merged = BufferGeometryUtils.mergeGeometries(parts, false);
+  parts.forEach((part) => part.dispose());
+
+  if (!merged) {
+    throw new Error('Failed to merge Octacity 3D emblem geometry.');
+  }
+
+  const geometry = BufferGeometryUtils.mergeVertices(merged, 1e-5);
+  merged.dispose();
+
+  geometry.computeVertexNormals();
+  geometry.computeBoundingBox();
+  geometry.computeBoundingSphere();
+
+  return geometry;
 }
 
 function createMachinedRing(
@@ -148,7 +172,9 @@ function createMachinedRadialBar(
 }
 
 export function createLogo(): LogoInstance {
-  const parts: THREE.BufferGeometry[] = [];
+  const ringParts: THREE.BufferGeometry[] = [];
+  const innerParts: THREE.BufferGeometry[] = [];
+  const outerParts: THREE.BufferGeometry[] = [];
 
   /*
    * ------------------------------------------------------------
@@ -191,7 +217,7 @@ export function createLogo(): LogoInstance {
     0.02,
   );
 
-  parts.push(outerRing);
+  ringParts.push(outerRing);
 
   /*
    * ------------------------------------------------------------
@@ -207,7 +233,7 @@ export function createLogo(): LogoInstance {
     0.02,
   );
 
-  parts.push(hub);
+  innerParts.push(hub);
 
   /*
    * ------------------------------------------------------------
@@ -281,7 +307,7 @@ export function createLogo(): LogoInstance {
       innerCenter,
     );
 
-    parts.push(innerBar);
+    innerParts.push(innerBar);
 
     const outerBar = createMachinedRadialBar(
       outerLength,
@@ -297,44 +323,21 @@ export function createLogo(): LogoInstance {
       outerCenter,
     );
 
-    parts.push(outerBar);
+    outerParts.push(outerBar);
   }
 
   /*
    * ------------------------------------------------------------
-   * MERGE TO ONE MESH
+   * MERGE INTO THREE MESHES
    * ------------------------------------------------------------
+   *
+   * Every part is built symmetrically around the origin, so the
+   * three meshes line up without re-centering.
    */
 
-  const merged =
-    BufferGeometryUtils.mergeGeometries(
-      parts,
-      false,
-    );
-
-  if (!merged) {
-    parts.forEach((part) => part.dispose());
-
-    throw new Error(
-      'Failed to merge Octacity 3D emblem geometry.',
-    );
-  }
-
-  parts.forEach((part) => part.dispose());
-
-  merged.center();
-
-  const finalGeometry =
-    BufferGeometryUtils.mergeVertices(
-      merged,
-      1e-5,
-    );
-
-  merged.dispose();
-
-  finalGeometry.computeVertexNormals();
-  finalGeometry.computeBoundingBox();
-  finalGeometry.computeBoundingSphere();
+  const innerGeometry = mergeParts(innerParts);
+  const ringGeometry = mergeParts(ringParts);
+  const outerGeometry = mergeParts(outerParts);
 
   /*
    * ------------------------------------------------------------
@@ -361,17 +364,19 @@ export function createLogo(): LogoInstance {
     side: THREE.FrontSide,
   });
 
-  const mesh = new THREE.Mesh(
-    finalGeometry,
-    material,
-  );
+  const inner = new THREE.Mesh(innerGeometry, material);
+  const ring = new THREE.Mesh(ringGeometry, material);
+  const outer = new THREE.Mesh(outerGeometry, material);
 
-  mesh.castShadow = false;
-  mesh.receiveShadow = false;
+  const group = new THREE.Group();
+  group.add(inner, ring, outer);
 
   return {
-    mesh,
+    group,
+    inner,
+    ring,
+    outer,
     material,
-    geometry: finalGeometry,
+    geometries: [innerGeometry, ringGeometry, outerGeometry],
   };
 }

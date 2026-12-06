@@ -224,8 +224,8 @@ export function initOctacityScene(container: HTMLElement): SceneContext {
   scene.environment = envTarget.texture;
 
   // 5. 3D Logo Emblem (positioned slightly higher)
-  const { mesh, material, geometry } = createLogo();
-  mesh.position.y = LOGO_CENTER_Y;
+  const { group: logo, inner, outer, material, geometries } = createLogo();
+  logo.position.y = LOGO_CENTER_Y;
 
   // Brushed, polished steel. Fully metallic: all shading comes from the studio env map,
   // so there are no direct lights to flatten the faces.
@@ -241,7 +241,7 @@ export function initOctacityScene(container: HTMLElement): SceneContext {
   material.envMapIntensity = 1.0;
   material.needsUpdate = true;
 
-  scene.add(mesh);
+  scene.add(logo);
 
   // 8. Pointer Controller
   const pointerController = createPointerController();
@@ -270,7 +270,7 @@ export function initOctacityScene(container: HTMLElement): SceneContext {
     const pointerY = -(((e.clientY - rect.top) / rect.height) * 2 - 1);
 
     // Project the actual 3D logo center into screen/NDC space
-    projectedLogoCenter.copy(mesh.position);
+    projectedLogoCenter.copy(logo.position);
     projectedLogoCenter.project(camera);
 
     // Displacement relative to logo center (0,0 when pointer is directly over logo)
@@ -338,6 +338,60 @@ export function initOctacityScene(container: HTMLElement): SceneContext {
   const SWAY_YAW_PERIOD = 7; // seconds
   const SWAY_PITCH_PERIOD = 9.5;
 
+  // Idle split: after 30 s with no pointer movement or touch, the hub and inner spokes
+  // lift forward off the ring and turn clockwise, then the outer handles slide out and
+  // turn counter-clockwise, then both settle back. Turns are 90 degrees, two spoke
+  // steps, so the emblem looks identical when the parts merge again.
+  const SPLIT_IDLE_MS = 30_000;
+  const SPLIT_TURN = Math.PI / 2;
+  const SPLIT_INNER_LIFT = 0.22; // toward the viewer
+  const SPLIT_OUTER_DROP = 0.12; // away from the viewer
+  const SPLIT_OUTER_SPREAD = 0.06; // radial scale, clears the handles off the ring
+  // Phase boundaries in seconds: separate, inner turn, outer turn, merge.
+  const SPLIT_SEPARATE_END = 0.6;
+  const SPLIT_INNER_END = 1.5;
+  const SPLIT_OUTER_END = 2.4;
+  const SPLIT_DURATION = 3.0;
+  let lastActivity = performance.now();
+  let splitStart: number | null = null;
+
+  const easeInOut = (t: number) => {
+    const c = THREE.MathUtils.clamp(t, 0, 1);
+    return c * c * (3 - 2 * c);
+  };
+
+  const setSplitPose = (apart: number, innerTurn: number, outerTurn: number) => {
+    inner.position.z = SPLIT_INNER_LIFT * apart;
+    inner.rotation.z = innerTurn;
+    outer.position.z = -SPLIT_OUTER_DROP * apart;
+    outer.scale.setScalar(1 + SPLIT_OUTER_SPREAD * apart);
+    outer.scale.z = 1;
+    outer.rotation.z = outerTurn;
+  };
+
+  // Pose at t seconds into the split.
+  const setSplitPoseAt = (t: number) => {
+    const apart =
+      t < SPLIT_SEPARATE_END
+        ? easeInOut(t / SPLIT_SEPARATE_END)
+        : 1 - easeInOut((t - SPLIT_OUTER_END) / (SPLIT_DURATION - SPLIT_OUTER_END));
+    const innerTurn =
+      -SPLIT_TURN * easeInOut((t - SPLIT_SEPARATE_END) / (SPLIT_INNER_END - SPLIT_SEPARATE_END));
+    const outerTurn =
+      SPLIT_TURN * easeInOut((t - SPLIT_INNER_END) / (SPLIT_OUTER_END - SPLIT_INNER_END));
+    setSplitPose(apart, innerTurn, outerTurn);
+  };
+
+  const endSplit = () => {
+    splitStart = null;
+    setSplitPose(0, 0, 0);
+  };
+
+  // Any pointer movement, press or touch counts as activity and restarts the countdown.
+  const markActivity = () => {
+    lastActivity = performance.now();
+  };
+
   // Angular velocity in rad/s: x around the vertical axis, y around the horizontal axis.
   const spinVelocity = new THREE.Vector2();
   let dragPointerId: number | null = null;
@@ -378,9 +432,14 @@ export function initOctacityScene(container: HTMLElement): SceneContext {
     lastTapX = e.clientX;
     lastTapY = e.clientY;
     if (isDoubleTap) {
+      endSplit();
       resetToRest();
       return;
     }
+
+    // Grabbing the emblem mid-split snaps it back together, so a spin always turns
+    // the whole emblem.
+    if (splitStart !== null) endSplit();
 
     dragPointerId = e.pointerId;
     container.setPointerCapture(e.pointerId);
@@ -400,7 +459,7 @@ export function initOctacityScene(container: HTMLElement): SceneContext {
     if (!isSpun) {
       if (Math.hypot(e.clientX - dragStartX, e.clientY - dragStartY) < DRAG_THRESHOLD) return;
       // Fold the current cursor tilt into the spin so taking over does not jump.
-      spinQuaternion.copy(mesh.quaternion);
+      spinQuaternion.copy(logo.quaternion);
       pointerController.setTargetPointer(0, 0, false);
       pointerController.update(1, true); // drop the smoothed tilt to zero immediately
       isSpun = true;
@@ -437,6 +496,9 @@ export function initOctacityScene(container: HTMLElement): SceneContext {
     }
   };
 
+  window.addEventListener('pointermove', markActivity);
+  window.addEventListener('pointerdown', markActivity);
+  window.addEventListener('wheel', markActivity, { passive: true });
   container.addEventListener('pointerdown', handlePointerDown);
   container.addEventListener('pointermove', handleDragMove);
   container.addEventListener('pointerup', handlePointerUp);
@@ -451,6 +513,7 @@ export function initOctacityScene(container: HTMLElement): SceneContext {
     isVisible = document.visibilityState === 'visible';
     if (isVisible) {
       lastTime = performance.now();
+      lastActivity = lastTime;
     }
   };
   document.addEventListener('visibilitychange', handleVisibilityChange);
@@ -488,6 +551,29 @@ export function initOctacityScene(container: HTMLElement): SceneContext {
       }
     }
 
+    // Idle split: start once nothing has moved for SPLIT_IDLE_MS and the emblem is at
+    // rest (no intro, drag, momentum or reset in progress).
+    if (
+      splitStart === null &&
+      !isReducedMotion &&
+      !introActive &&
+      !isResetting &&
+      dragPointerId === null &&
+      spinVelocity.lengthSq() <= 1e-4 &&
+      currentTime - lastActivity > SPLIT_IDLE_MS
+    ) {
+      splitStart = currentTime;
+    }
+    if (splitStart !== null) {
+      const t = (currentTime - splitStart) / 1000;
+      if (t >= SPLIT_DURATION) {
+        endSplit();
+        lastActivity = currentTime; // next split after another full idle period
+      } else {
+        setSplitPoseAt(t);
+      }
+    }
+
     if (!isReducedMotion) {
       const swayTime = (currentTime - swayStart) * 0.001;
 
@@ -506,9 +592,9 @@ export function initOctacityScene(container: HTMLElement): SceneContext {
         0,
       );
       hoverQuaternion.setFromEuler(hoverEuler);
-      mesh.quaternion.copy(hoverQuaternion).multiply(spinQuaternion);
+      logo.quaternion.copy(hoverQuaternion).multiply(spinQuaternion);
     } else {
-      mesh.quaternion.copy(spinQuaternion);
+      logo.quaternion.copy(spinQuaternion);
     }
 
     renderer.render(scene, camera);
@@ -534,12 +620,15 @@ export function initOctacityScene(container: HTMLElement): SceneContext {
     window.removeEventListener('resize', handleResize);
     document.removeEventListener('visibilitychange', handleVisibilityChange);
     mediaQuery.removeEventListener('change', handleMotionChange);
+    window.removeEventListener('pointermove', markActivity);
+    window.removeEventListener('pointerdown', markActivity);
+    window.removeEventListener('wheel', markActivity);
     container.removeEventListener('pointerdown', handlePointerDown);
     container.removeEventListener('pointermove', handleDragMove);
     container.removeEventListener('pointerup', handlePointerUp);
     container.removeEventListener('pointercancel', handlePointerUp);
 
-    geometry.dispose();
+    geometries.forEach((g) => g.dispose());
     material.dispose();
     brushedTexture.dispose();
     envTarget.dispose();
