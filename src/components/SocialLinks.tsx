@@ -15,8 +15,6 @@ type SocialLink = {
 const SHINE_START = 2.3; // seconds after load
 const SHINE_STAGGER = 0.18; // seconds between neighbouring icons
 const SHINE_CYCLE = 5; // seconds per pass, sweep included
-const reducedMotion =
-  typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 const Icon = (props: { link: SocialLink; index: number }) => {
   const id = `social-shine-${props.index}`;
@@ -47,19 +45,17 @@ const Icon = (props: { link: SocialLink; index: number }) => {
           <stop offset="0.5" stop-color="#ffffff" />
           <stop offset="0.7" stop-color="currentColor" />
           <stop offset="1" stop-color="currentColor" />
-          {!reducedMotion && (
-            <animateTransform
-              attributeName="gradientTransform"
-              type="translate"
-              values="-20 -20; 20 20; 20 20"
-              keyTimes="0; 0.24; 1"
-              calcMode="spline"
-              keySplines="0.45 0 0.25 1; 0 0 1 1"
-              dur={`${SHINE_CYCLE}s`}
-              begin={`${SHINE_START + props.index * SHINE_STAGGER}s`}
-              repeatCount="indefinite"
-            />
-          )}
+          <animateTransform
+            attributeName="gradientTransform"
+            type="translate"
+            values="-20 -20; 20 20; 20 20"
+            keyTimes="0; 0.24; 1"
+            calcMode="spline"
+            keySplines="0.45 0 0.25 1; 0 0 1 1"
+            dur={`${SHINE_CYCLE}s`}
+            begin={`${SHINE_START + props.index * SHINE_STAGGER}s`}
+            repeatCount="indefinite"
+          />
         </linearGradient>
       </defs>
       {props.link.icon}

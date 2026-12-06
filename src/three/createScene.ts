@@ -246,7 +246,10 @@ export function initOctacityScene(container: HTMLElement): SceneContext {
   // 8. Pointer Controller
   const pointerController = createPointerController();
 
-  // Reduced motion preference
+  // Reduced motion preference. Windows turns this on whenever "Animation effects" is off,
+  // so rather than freezing the emblem, reduced motion gets a gentle version: no fast
+  // 360-degree intro spin and no flick momentum, a smaller idle sway, and everything else
+  // (hover tilt, idle split, icon light) unchanged.
   const mediaQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
   let isReducedMotion = mediaQuery.matches;
   const handleMotionChange = (e: MediaQueryListEvent) => {
@@ -326,7 +329,7 @@ export function initOctacityScene(container: HTMLElement): SceneContext {
   const [introDx, introDy] = INTRO_DIRECTIONS[Math.floor(Math.random() * INTRO_DIRECTIONS.length)];
   // Axis that makes the front face move toward (dx, dy) on screen.
   const introAxis = new THREE.Vector3(-introDy, introDx, 0).normalize();
-  let introActive = !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let introActive = !isReducedMotion;
   let introStart: number | null = null;
   // Time the idle sway starts from, so it begins at zero right where the intro ends.
   let swayStart = 0;
@@ -337,6 +340,7 @@ export function initOctacityScene(container: HTMLElement): SceneContext {
   const SWAY_PITCH = THREE.MathUtils.degToRad(3.5);
   const SWAY_YAW_PERIOD = 7; // seconds
   const SWAY_PITCH_PERIOD = 9.5;
+  const REDUCED_SWAY_SCALE = 0.5; // sway amplitude under reduced motion
 
   // Idle split: after 30 s with no pointer movement or touch, the hub and inner spokes
   // lift forward off the ring and turn clockwise, then the outer handles slide out and
@@ -526,7 +530,7 @@ export function initOctacityScene(container: HTMLElement): SceneContext {
     const delta = Math.min((currentTime - lastTime) / 1000, 0.1);
     lastTime = currentTime;
 
-    pointerController.update(delta, isReducedMotion);
+    pointerController.update(delta, false);
     const smoothed = pointerController.getSmoothedPointer();
     const active = pointerController.getSmoothedActive();
 
@@ -555,7 +559,6 @@ export function initOctacityScene(container: HTMLElement): SceneContext {
     // rest (no intro, drag, momentum or reset in progress).
     if (
       splitStart === null &&
-      !isReducedMotion &&
       !introActive &&
       !isResetting &&
       dragPointerId === null &&
@@ -574,28 +577,20 @@ export function initOctacityScene(container: HTMLElement): SceneContext {
       }
     }
 
-    if (!isReducedMotion) {
-      const swayTime = (currentTime - swayStart) * 0.001;
+    const swayTime = (currentTime - swayStart) * 0.001;
 
-      // Idle sway in the default pose; fades out while the cursor tilts the emblem,
-      // and stops once it has been spun by hand.
-      const idleAmount = isSpun || introActive ? 0 : 1.0 - active;
-      const idleYaw =
-        Math.sin((swayTime / SWAY_YAW_PERIOD) * Math.PI * 2) * SWAY_YAW * idleAmount;
-      const idlePitch =
-        Math.sin((swayTime / SWAY_PITCH_PERIOD) * Math.PI * 2) * SWAY_PITCH * idleAmount;
+    // Idle sway in the default pose; fades out while the cursor tilts the emblem,
+    // and stops once it has been spun by hand.
+    const idleAmount =
+      (isSpun || introActive ? 0 : 1.0 - active) * (isReducedMotion ? REDUCED_SWAY_SCALE : 1);
+    const idleYaw = Math.sin((swayTime / SWAY_YAW_PERIOD) * Math.PI * 2) * SWAY_YAW * idleAmount;
+    const idlePitch =
+      Math.sin((swayTime / SWAY_PITCH_PERIOD) * Math.PI * 2) * SWAY_PITCH * idleAmount;
 
-      // Cursor tilt, applied on top of the spun orientation
-      hoverEuler.set(
-        -smoothed.y * MAX_PITCH + idlePitch,
-        smoothed.x * MAX_YAW + idleYaw,
-        0,
-      );
-      hoverQuaternion.setFromEuler(hoverEuler);
-      logo.quaternion.copy(hoverQuaternion).multiply(spinQuaternion);
-    } else {
-      logo.quaternion.copy(spinQuaternion);
-    }
+    // Cursor tilt, applied on top of the spun orientation
+    hoverEuler.set(-smoothed.y * MAX_PITCH + idlePitch, smoothed.x * MAX_YAW + idleYaw, 0);
+    hoverQuaternion.setFromEuler(hoverEuler);
+    logo.quaternion.copy(hoverQuaternion).multiply(spinQuaternion);
 
     renderer.render(scene, camera);
   };
