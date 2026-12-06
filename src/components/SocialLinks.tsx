@@ -43,9 +43,9 @@ const Icon = (props: { link: SocialLink; index: number }) => {
           gradientTransform="translate(-20 -20)"
         >
           <stop offset="0" stop-color="currentColor" />
-          <stop offset="0.38" stop-color="currentColor" />
+          <stop offset="0.3" stop-color="currentColor" />
           <stop offset="0.5" stop-color="#ffffff" />
-          <stop offset="0.62" stop-color="currentColor" />
+          <stop offset="0.7" stop-color="currentColor" />
           <stop offset="1" stop-color="currentColor" />
           {!reducedMotion && (
             <animateTransform
@@ -83,6 +83,20 @@ const links: SocialLink[] = [
         <path d="M16 8a6 6 0 0 1 6 6v7h-4v-7a2 2 0 0 0-2-2 2 2 0 0 0-2 2v7h-4v-7a6 6 0 0 1 6-6z" />
         <rect x="2" y="9" width="4" height="12" />
         <circle cx="4" cy="4" r="2" />
+      </>
+    ),
+  },
+  {
+    label: 'Octacity Leaderboard',
+    href: 'https://octacity-org.github.io/octacity-leaderboard/',
+    // Podium: three columns in 2-1-3 order, tops evenly 5 units apart. The gaps are wider
+    // than the stroke so the outlines never overlap (overlapping semi-transparent strokes
+    // show as bright seams).
+    icon: (
+      <>
+        <rect x="2" y="8" width="5.2" height="13.5" rx="1.2" />
+        <rect x="9.4" y="3" width="5.2" height="18.5" rx="1.2" />
+        <rect x="16.8" y="13" width="5.2" height="8.5" rx="1.2" />
       </>
     ),
   },

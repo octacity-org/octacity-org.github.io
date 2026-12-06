@@ -91,7 +91,7 @@ html, body {
 .social-links {
   display: flex;
   align-items: center;
-  gap: 0.9rem;
+  gap: 1rem;
   pointer-events: auto;
 }
 
@@ -99,25 +99,24 @@ html, body {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  color: var(--text-muted);
+  /* Dim through color, not opacity, so the traveling light can reach full white. */
+  color: rgba(255, 255, 255, 0.3);
   text-decoration: none;
   padding: 0.4rem;
-  transition: opacity 0.3s cubic-bezier(0.16, 1, 0.3, 1), transform 0.3s cubic-bezier(0.16, 1, 0.3, 1), color 0.3s ease;
+  transition: transform 0.3s cubic-bezier(0.16, 1, 0.3, 1), color 0.3s ease;
   pointer-events: auto;
   border-radius: 50%;
-  opacity: 0.5;
 }
 
 .social-link:hover, .social-link:focus-visible {
-  opacity: 1;
   color: var(--text-hover);
   transform: translateY(-1.5px);
   outline: none;
 }
 
 .social-icon {
-  width: 28px;
-  height: 28px;
+  width: 34px;
+  height: 34px;
 }
 
 @media (prefers-reduced-motion: reduce) {
